@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Render Monitor — 3ds Max &amp; Corona</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok-bg: #065f46;
+      --ok-text: #6ee7b7;
+      --warn-bg: #78350f;
+      --warn-text: #fcd34d;
+      --err-bg: #7f1d1d;
+      --err-text: #fca5a5;
+      --adm-bg: #1e3a8a;
+      --adm-text: #93c5fd;
+      --b-blue: #2563eb;
+      --b-green: #059669;
+      --b-amber: #d97706;
+      --b-red: #dc2626;
+      --b-slate: #334155;
+      --radius: 13px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .role-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .role-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .role-pill.admin { background: var(--adm-bg); color: var(--adm-text); }
+    .role-pill.user { background: var(--b-slate); color: #e2e8f0; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg);
+      padding-bottom: 4px;
+    }
+
+    .tab-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--b-blue);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      margin-bottom: 11px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge.rendering { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.idle { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.alarm { background: var(--err-bg); color: var(--err-text); }
+
+    .alert-box {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .row:last-child { border-bottom: none; }
+    .lbl { color: var(--muted); flex-shrink: 0; }
+    .val { font-weight: 600; text-align: right; word-break: break-word; }
+    .val.accent { color: var(--accent); }
+
+    .sec-title {
+      margin: 0 0 8px 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .list-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 9px;
+      max-height: 210px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .pc-card-item {
+      padding: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      cursor: pointer;
+    }
+
+    .pc-card-item:last-child { border-bottom: none; }
+    .pc-card-item.selected {
+      background: rgba(56, 189, 248, 0.12);
+      border-radius: 8px;
+    }
+
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    button {
+      width: 100%;
+      padding: 10px 9px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    button.armed {
+      outline: 2px solid #fca5a5;
+      filter: brightness(1.15);
+    }
+
+    .b-blue { background: var(--b-blue); }
+    .b-green { background: var(--b-green); }
+    .b-amber { background: var(--b-amber); color: #111827; }
+    .b-red { background: var(--b-red); }
+    .b-slate { background: var(--b-slate); }
+
+    .form-row {
+      display: flex;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    input, select {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .footer-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .admin-only { display: none; }
+    body.is-admin .admin-only { display: block; }
+    body.is-admin .admin-only-flex { display: flex; }
+    body.is-admin .admin-only-btn { display: inline-block; width: 100%; }
+    .admin-only-flex, .admin-only-btn { display: none; }
+  </style>
+</head>
+<body>
+  <div class="role-banner">
+    <span id="roleScopeText">Postazione assegnata: -</span>
+    <span id="rolePill" class="role-pill user">UTENTE</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('stato', this)">📊 Stato</button>
+    <button class="tab-btn" onclick="switchTab('render', this)">🎬 Render</button>
+    <button class="tab-btn" onclick="switchTab('scena', this)">⚙️ Scena</button>
+    <button class="tab-btn" onclick="switchTab('pc', this)">🖥 PC</button>
+  </div>
+
+  <div id="tab-stato" class="tab-panel active">
+    <div class="card admin-only" id="fleetCard" style="display:none;">
+      <div class="sec-title">Panoramica Postazioni Studio (Admin)</div>
+      <div class="list-box" id="fleetList"></div>
+    </div>
+
+    <div class="card">
+      <div class="top-bar">
+        <div>
+          <h1 class="title" id="sceneTitle">Scena non identificata</h1>
+          <div class="sub" id="metaSub">PC: - • PID: - • Modalità: -</div>
+        </div>
+        <span id="stateBadge" class="badge idle">IN PAUSA</span>
+      </div>
+
+      <div class="row"><span class="lbl">Camera / Vista</span><span class="val accent" id="camVal">Viewport Libera</span></div>
+      <div class="row"><span class="lbl">Pass / Noise</span><span class="val" id="passNoiseVal">0 • 0.00%</span></div>
+      <div class="row"><span class="lbl">Target Noise / Time</span><span class="val" id="targetsVal">0.0% • ∞</span></div>
+      <div class="row"><span class="lbl">Trascorso / Parsing</span><span class="val" id="elapsedVal">00:00:00 / 00:00:00</span></div>
+      <div class="row"><span class="lbl">Residuo Cam / Batch</span><span class="val" id="remVal">00:00:00 / 00:00:00</span></div>
+
+      <div id="alarmBox" class="alert-box"></div>
+    </div>
+  </div>
+
+  <div id="tab-render" class="tab-panel">
+    <div class="card">
+      <div class="sec-title">Cattura &amp; Sincronizzazione</div>
+      <div class="g3">
+        <button class="b-blue" onclick="sendAction('req_info')">📸 Screen VFB</button>
+        <button class="b-slate" onclick="sendAction('req_status')">🖼 Screen Stato</button>
+        <button class="b-slate" onclick="sendAction('req_refresh')">🔄 Refresh HB</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Controllo Batch &amp; Stop</div>
+      <div class="g2">
+        <button class="b-green" onclick="sendAction('req_batch_start')">▶️ Avvia Batch</button>
+        <button class="b-blue" onclick="sendAction('req_batch_review')">📋 Review Batch</button>
+        <button class="b-slate" onclick="sendAction('req_batch_full')">📑 Grid Camere</button>
+        <button class="b-amber" onclick="sendAction('req_single_stop', { dangerous: true })">⏸️ Stop Singolo</button>
+      </div>
+      <div class="form-row">
+        <button class="b-red" onclick="sendAction('req_render_stop', { dangerous: true })">🛑 Stop Intero Batch</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Render Singolo (Camera o Viewport)</div>
+      <div class="form-row" style="margin-top:0;">
+        <select id="singleCamSelect">
+          <option value="__CURRENT_VIEW__">Viewport / Vista Attuale</option>
+        </select>
+        <button class="b-green" style="max-width:110px;" onclick="runSingleRender()">🎬 Render</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-scena" class="tab-panel">
+    <div class="card">
+      <div class="sec-title">Time Limit (minuti) &amp; Noise Target (%)</div>
+      <div class="g3">
+        <button class="b-slate" onclick="sendAction('req_set_time', { extra: { minutes: 15 } })">⏱ 15 min</button>
+        <button class="b-slate" onclick="sendAction('req_set_time', { extra: { minutes: 30 } })">⏱ 30 min</button>
+        <button class="b-slate" onclick="sendAction('req_set_time', { extra: { minutes: 0 } })">⏱ 0 (∞)</button>
+      </div>
+      <div class="form-row">
+        <input id="customTimeInput" type="number" min="0" max="10080" step="1" placeholder="Minuti manuali (0 = ∞)" />
+        <button class="b-slate" style="max-width:110px;" onclick="applyTime()">⏱ Imposta</button>
+      </div>
+      <div class="form-row">
+        <input id="customNoiseInput" type="number" min="0" max="100" step="0.1" placeholder="Noise % (es. 3.0, 0 = ∞)" />
+        <button class="b-slate" style="max-width:110px;" onclick="applyNoise()">🎛 Imposta</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Risoluzione Camera Batch &amp; Render Elements</div>
+      <div class="form-row" style="margin-top:0;">
+        <input id="resCamIdx" type="number" min="1" max="500" placeholder="Idx cam" style="max-width:74px;" />
+        <input id="resW" type="number" min="0" max="32768" placeholder="Larg. (px)" />
+        <input id="resH" type="number" min="0" max="32768" placeholder="Alt. (px)" />
+        <button class="b-slate" style="max-width:78px;" onclick="applyCamRes()">📐 Set</button>
+      </div>
+      <div class="form-row">
+        <input id="reTargetInput" type="text" maxlength="40" placeholder="MASTER oppure indice RE (es. 0)" />
+        <button class="b-slate" style="max-width:120px;" onclick="applyToggleRe()">🧩 Toggle RE</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Percorso Output Batch &amp; Gestione Scena</div>
+      <div class="form-row" style="margin-top:0;">
+        <input id="outPathInput" type="text" maxlength="260" placeholder="Es. E:\BATCHRENDER\Progetto" />
+        <button class="b-slate" style="max-width:95px;" onclick="applyOutPath()">📁 Path</button>
+      </div>
+      <div class="form-row admin-only-flex">
+        <input id="maxFileInput" type="text" maxlength="260" placeholder="Percorso file .max (Admin)" />
+        <button class="b-blue" style="max-width:95px;" onclick="applyLoadMax()">📂 Apri</button>
+      </div>
+      <div class="form-row admin-only-flex">
+        <select id="closeModeSelect">
+          <option value="save_inc">Salva incrementale &amp; chiudi</option>
+          <option value="nosave">Chiudi senza salvare</option>
+        </select>
+        <button id="closeBtn" class="b-red" style="max-width:125px;" onclick="applyCloseMax(this)">🗂 Chiudi Max</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-pc" class="tab-panel">
+    <div class="card">
+      <div class="sec-title">Stato Macchina &amp; Sessione</div>
+      <div class="g2">
+        <button class="b-slate" onclick="sendAction('desk')">🖥️ Screen Desktop</button>
+        <button class="b-slate" onclick="sendAction('hw')">💻 Info Hardware</button>
+        <button class="b-amber admin-only-btn" onclick="sendAction('relaunch_last', { dangerous: true })">🚀 Riapri Ultima</button>
+        <button id="rebootBtn" class="b-red admin-only-btn" onclick="sendAction('reboot_exec', { dangerous: true, requireDoubleTap: true, btnEl: this })">🔌 Riavvia PC</button>
+      </div>
+    </div>
+
+    <div class="card admin-only">
+      <div class="sec-title">Export PSD (.cxr) — Solo Admin</div>
+      <div class="form-row" style="margin-top:0;">
+        <input id="expDirInput" type="text" maxlength="260" placeholder="Cartella .cxr (opzionale)" />
+      </div>
+      <div class="g3" style="margin-top:8px;">
+        <button class="b-green" onclick="runExporter('auto')">🚀 Popola &amp; Avvia</button>
+        <button class="b-blue" onclick="runExporter('fill')">📥 Solo Popola</button>
+        <button class="b-slate" onclick="runExporter('empty')">🖥 Apri Tool</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar" id="footerBar">Pronto — nessuna azione inviata</div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    let currentPid = null;
+    let currentPc = "-";
+    let isAdminUser = false;
+    let fleetStations = [];
+    const armedKeys = new Set();
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + tabId).classList.add("active");
+      if (btnEl) btnEl.classList.add("active");
+    }
+
+    function fmtMs(ms) {
+      const n = Number(ms || 0);
+      if (!n || n <= 0) return "00:00:00";
+      const sec = Math.floor(n / 1000);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function applyStationView(st) {
+      const pcName = String(st.pc_name ?? "-").slice(0, 40);
+      const pid = st.pid ?? "-";
+      currentPc = pcName;
+      currentPid = (pid !== "-" && !Number.isNaN(Number(pid))) ? Number(pid) : null;
+
+      const file = String(st.file ?? "Scena non identificata").slice(0, 80);
+      const cam = String(st.cam ?? "Viewport Libera").slice(0, 60);
+      const rendering = Boolean(st.rendering);
+      const isBatch = Boolean(st.is_batch);
+      const batchIdx = Number(st.current_batch_idx ?? 0);
+      const passes = Number(st.passes ?? 0);
+      const noise = Number(st.noise ?? 0);
+      const targetNoise = Number(st.target_noise ?? 0);
+      const targetTimeMin = Number(st.target_time_min ?? 0);
+      const renderMs = Number(st.render_ms ?? 0);
+      const parseMs = Number(st.parse_ms ?? 0);
+      const remRenderMs = Number(st.rem_render_ms ?? 0);
+      const remBatchMs = Number(st.rem_batch_ms ?? 0);
+      const crashed = Boolean(st.crashed);
+      const freezeAlarm = Boolean(st.freeze_alarm);
+      const stallAlarm = Boolean(st.stall_alarm);
+
+      document.getElementById("sceneTitle").textContent = file;
+      document.getElementById("metaSub").textContent =
+        `PC: ${pcName} • PID: ${pid} • ${isBatch ? "Batch (idx " + batchIdx + ")" : "Singolo"}`;
+
+      const badge = document.getElementById("stateBadge");
+      const alarms = [];
+      if (crashed) alarms.push("CRASH rilevato sull'istanza");
+      if (freezeAlarm) alarms.push("FREEZE: nessun heartbeat recente");
+      if (stallAlarm) alarms.push("STALLO: nessun avanzamento pass/tempo");
+
+      if (alarms.length > 0) {
+        badge.textContent = "ALLARME";
+        badge.className = "badge alarm";
+      } else if (rendering) {
+        badge.textContent = "IN CORSO";
+        badge.className = "badge rendering";
+      } else {
+        badge.textContent = "IN PAUSA";
+        badge.className = "badge idle";
+      }
+
+      const alarmBox = document.getElementById("alarmBox");
+      if (alarms.length > 0) {
+        alarmBox.textContent = "⚠️ " + alarms.join(" • ");
+        alarmBox.style.display = "block";
+      } else {
+        alarmBox.style.display = "none";
+      }
+
+      document.getElementById("camVal").textContent = cam;
+      document.getElementById("passNoiseVal").textContent = `${passes} • ${noise.toFixed(2)}%`;
+      document.getElementById("targetsVal").textContent =
+        `${targetNoise > 0 ? targetNoise.toFixed(1) + "%" : "∞"} • ${targetTimeMin > 0 ? targetTimeMin + " min" : "∞"}`;
+      document.getElementById("elapsedVal").textContent = `${fmtMs(renderMs)} / ${fmtMs(parseMs)}`;
+      document.getElementById("remVal").textContent = `${fmtMs(remRenderMs)} / ${fmtMs(remBatchMs)}`;
+
+      const pill = document.getElementById("rolePill");
+      const scopeText = document.getElementById("roleScopeText");
+      if (isAdminUser) {
+        document.body.classList.add("is-admin");
+        pill.textContent = "ADMIN";
+        pill.className = "role-pill admin";
+        scopeText.textContent = `Accesso globale • PC selezionato: ${pcName}`;
+      } else {
+        document.body.classList.remove("is-admin");
+        pill.textContent = "UTENTE";
+        pill.className = "role-pill user";
+        scopeText.textContent = `Postazione assegnata: ${pcName}`;
+      }
+    }
+
+    function renderFleetList() {
+      const card = document.getElementById("fleetCard");
+      const list = document.getElementById("fleetList");
+      if (!isAdminUser || !Array.isArray(fleetStations) || fleetStations.length <= 1) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      list.innerHTML = "";
+      fleetStations.forEach((st) => {
+        const div = document.createElement("div");
+        div.className = "pc-card-item" + (st.pc_name === currentPc && Number(st.pid) === currentPid ? " selected" : "");
+        const stateLbl = st.rendering ? "🟢 IN CORSO" : "🟡 IN PAUSA";
+        const ownerLbl = st.owner_label ? ` (${st.owner_label})` : "";
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-between;font-weight:700;">
+            <span>🖥 ${st.pc_name}${ownerLbl}</span>
+            <span>${stateLbl}</span>
+          </div>
+          <div class="sub">${st.file || "-"} • Pass ${st.passes || 0} • Noise ${Number(st.noise || 0).toFixed(2)}%</div>
+        `;
+        div.onclick = () => {
+          applyStationView(st);
+          renderFleetList();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function loadState() {
+      const p = new URLSearchParams(window.location.search);
+      let d = {};
+      if (p.get("data")) {
+        try { d = JSON.parse(p.get("data")); } catch (e) {}
+      }
+      isAdminUser = Boolean(d.is_admin);
+      fleetStations = Array.isArray(d.fleet) ? d.fleet : [];
+      applyStationView(d);
+      renderFleetList();
+    }
+
+    function sendAction(action, opts = {}) {
+      const dangerous = Boolean(opts.dangerous);
+      const requireDoubleTap = Boolean(opts.requireDoubleTap);
+      const extra = opts.extra || {};
+      const btnEl = opts.btnEl || null;
+
+      const dataObj = { action, ...extra };
+      if (currentPid !== null && dataObj.pid === undefined) {
+        dataObj.pid = currentPid;
+      }
+      if (currentPc && currentPc !== "-") {
+        dataObj.pc_name = currentPc;
+      }
+      if (dangerous) {
+        dataObj.confirm = true;
+      }
+
+      const payload = JSON.stringify(dataObj);
+
+      const execute = () => {
+        armedKeys.delete(action);
+        if (btnEl) btnEl.classList.remove("armed");
+        if (tg && typeof tg.sendData === "function") {
+          tg.sendData(payload);
+          tg.close();
+        } else {
+          document.getElementById("footerBar").textContent = "Test locale — Payload: " + payload;
+        }
+      };
+
+      if (requireDoubleTap && !armedKeys.has(action)) {
+        armedKeys.add(action);
+        if (btnEl) btnEl.classList.add("armed");
+        document.getElementById("footerBar").textContent = `⚠️ Tocca di nuovo "${action}" per confermare.`;
+        setTimeout(() => {
+          armedKeys.delete(action);
+          if (btnEl) btnEl.classList.remove("armed");
+        }, 5000);
+        return;
+      }
+
+      if (dangerous) {
+        if (tg && typeof tg.showConfirm === "function") {
+          tg.showConfirm(`Confermi l'azione "${action}" su ${currentPc}?`, ok => { if (ok) execute(); });
+        } else if (window.confirm(`Confermi l'azione "${action}" su ${currentPc}?`)) {
+          execute();
+        }
+      } else {
+        execute();
+      }
+    }
+
+    function runSingleRender() {
+      const spec = document.getElementById("singleCamSelect").value;
+      sendAction("req_render_single", { extra: { spec } });
+    }
+
+    function applyTime() {
+      const mins = parseInt(document.getElementById("customTimeInput").value, 10);
+      if (Number.isNaN(mins) || mins < 0 || mins > 10080) {
+        document.getElementById("footerBar").textContent = "Inserisci minuti tra 0 e 10080";
+        return;
+      }
+      sendAction("req_set_time", { extra: { minutes: mins } });
+    }
+
+    function applyNoise() {
+      const raw = String(document.getElementById("customNoiseInput").value || "").replace(",", ".");
+      const val = parseFloat(raw);
+      if (Number.isNaN(val) || val < 0 || val > 100) {
+        document.getElementById("footerBar").textContent = "Inserisci un valore Noise tra 0 e 100";
+        return;
+      }
+      sendAction("req_set_noise", { extra: { noise: val } });
+    }
+
+    function applyCamRes() {
+      const idx = parseInt(document.getElementById("resCamIdx").value, 10);
+      const w = parseInt(document.getElementById("resW").value, 10);
+      const h = parseInt(document.getElementById("resH").value, 10);
+      if (Number.isNaN(idx) || idx < 1 || Number.isNaN(w) || Number.isNaN(h)) {
+        document.getElementById("footerBar").textContent = "Compila indice camera, larghezza e altezza";
+        return;
+      }
+      sendAction("req_set_cam_res", { extra: { cam_idx: idx, width: w, height: h } });
+    }
+
+    function applyToggleRe() {
+      const target = document.getElementById("reTargetInput").value.trim().slice(0, 40);
+      if (!target) {
+        document.getElementById("footerBar").textContent = "Inserisci MASTER o l'indice del Render Element";
+        return;
+      }
+      sendAction("req_toggle_re", { extra: { target } });
+    }
+
+    function applyOutPath() {
+      const path = document.getElementById("outPathInput").value.trim().slice(0, 260);
+      if (!path) {
+        document.getElementById("footerBar").textContent = "Inserisci un percorso di output valido";
+        return;
+      }
+      sendAction("req_set_path", { extra: { path } });
+    }
+
+    function applyLoadMax() {
+      const max_path = document.getElementById("maxFileInput").value.trim().slice(0, 260);
+      if (!max_path) {
+        document.getElementById("footerBar").textContent = "Inserisci il percorso del file .max";
+        return;
+      }
+      sendAction("req_load_max", { dangerous: true, extra: { max_path } });
+    }
+
+    function applyCloseMax(btnEl) {
+      const mode = document.getElementById("closeModeSelect").value;
+      sendAction("req_close_scene", { dangerous: true, requireDoubleTap: true, btnEl, extra: { mode } });
+    }
+
+    function runExporter(mode) {
+      const src_dir = document.getElementById("expDirInput").value.trim().slice(0, 260);
+      sendAction("exprun", { dangerous: mode === "auto", extra: { mode, src_dir } });
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
