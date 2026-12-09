@@ -234,6 +234,32 @@
       font-size: 12px;
     }
 
+    .live-output {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 8px;
+      display: none;
+    }
+
+    .live-img-wrap {
+      display: none;
+      margin-top: 8px;
+    }
+
+    .live-img-wrap img {
+      width: 100%;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
     .footer-bar {
       background: var(--card);
       border: 1px solid var(--border);
@@ -263,6 +289,19 @@
     <button class="tab-btn" onclick="switchTab('render', this)">🎬 Render</button>
     <button class="tab-btn" onclick="switchTab('scena', this)">⚙️ Scena</button>
     <button class="tab-btn" onclick="switchTab('pc', this)">🖥 PC</button>
+  </div>
+
+  <!-- Pannello Live Risposte & Anteprime (sempre visibile quando arriva un dato) -->
+  <div class="card" id="liveResultCard" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <div class="sec-title" style="margin:0;">📡 Risposta / Anteprima Live</div>
+      <button class="b-slate" style="width:auto;padding:4px 9px;font-size:11px;" onclick="hideLiveCard()">✕ Chiudi</button>
+    </div>
+    <div id="liveTextBox" class="live-output"></div>
+    <div id="liveImgWrap" class="live-img-wrap">
+      <div id="liveImgCap" class="sub" style="margin-bottom:6px;"></div>
+      <img id="liveImgEl" alt="Anteprima" />
+    </div>
   </div>
 
   <div id="tab-stato" class="tab-panel active">
@@ -408,6 +447,12 @@
     let currentPc = "-";
     let isAdminUser = false;
     let fleetStations = [];
+    let apiUrl = "";
+    let apiToken = "";
+    let userId = "";
+    let lastMsgId = "";
+    let lastImgId = "";
+    let lastCamsKey = "";
     const armedKeys = new Set();
 
     if (tg) {
@@ -422,6 +467,29 @@
       if (btnEl) btnEl.classList.add("active");
     }
 
+    function hideLiveCard() {
+      document.getElementById("liveResultCard").style.display = "none";
+    }
+
+    function showLiveText(txt) {
+      if (!txt) return;
+      document.getElementById("liveResultCard").style.display = "block";
+      const box = document.getElementById("liveTextBox");
+      box.textContent = txt;
+      box.style.display = "block";
+    }
+
+    function showLiveImage(imgId, caption) {
+      if (!apiUrl || !imgId) return;
+      document.getElementById("liveResultCard").style.display = "block";
+      const wrap = document.getElementById("liveImgWrap");
+      const capEl = document.getElementById("liveImgCap");
+      const imgEl = document.getElementById("liveImgEl");
+      capEl.textContent = caption || "";
+      imgEl.src = `${apiUrl}/api/image?token=${encodeURIComponent(apiToken)}&id=${encodeURIComponent(imgId)}&t=${Date.now()}`;
+      wrap.style.display = "block";
+    }
+
     function fmtMs(ms) {
       const n = Number(ms || 0);
       if (!n || n <= 0) return "00:00:00";
@@ -430,6 +498,23 @@
       const m = Math.floor((sec % 3600) / 60);
       const s = sec % 60;
       return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function updateCameraDropdown(cams) {
+      if (!Array.isArray(cams)) return;
+      const key = JSON.stringify(cams);
+      if (key === lastCamsKey) return;
+      lastCamsKey = key;
+      const sel = document.getElementById("singleCamSelect");
+      const prev = sel.value;
+      sel.innerHTML = '<option value="__CURRENT_VIEW__">Viewport / Vista Attuale</option>';
+      cams.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = `${c.idx}|${c.name}`;
+        opt.textContent = `${c.enabled ? "✅" : "⬜"} #${c.idx} ${c.name}`;
+        sel.appendChild(opt);
+      });
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
     }
 
     function applyStationView(st) {
@@ -491,13 +576,15 @@
       document.getElementById("elapsedVal").textContent = `${fmtMs(renderMs)} / ${fmtMs(parseMs)}`;
       document.getElementById("remVal").textContent = `${fmtMs(remRenderMs)} / ${fmtMs(remBatchMs)}`;
 
+      if (st.cams) updateCameraDropdown(st.cams);
+
       const pill = document.getElementById("rolePill");
       const scopeText = document.getElementById("roleScopeText");
       if (isAdminUser) {
         document.body.classList.add("is-admin");
         pill.textContent = "ADMIN";
         pill.className = "role-pill admin";
-        scopeText.textContent = `Accesso globale • PC selezionato: ${pcName}`;
+        scopeText.textContent = `Accesso globale • PC: ${pcName}`;
       } else {
         document.body.classList.remove("is-admin");
         pill.textContent = "UTENTE";
@@ -535,6 +622,32 @@
       });
     }
 
+    async function pollLiveState() {
+      if (!apiUrl) return;
+      try {
+        const res = await fetch(`${apiUrl}/api/state?uid=${encodeURIComponent(userId)}`, {
+          headers: { "X-API-Token": apiToken }
+        });
+        if (!res.ok) return;
+        const d = await res.json();
+        applyStationView(d);
+        if (Array.isArray(d.fleet)) {
+          fleetStations = d.fleet;
+          renderFleetList();
+        }
+        if (d.last_msg && d.last_msg.id && d.last_msg.id !== lastMsgId) {
+          lastMsgId = d.last_msg.id;
+          showLiveText(d.last_msg.text);
+        }
+        if (d.last_img && d.last_img.id && d.last_img.id !== lastImgId) {
+          lastImgId = d.last_img.id;
+          showLiveImage(d.last_img.id, d.last_img.caption);
+        }
+      } catch (e) {
+        // Ignora errori transitori di rete
+      }
+    }
+
     function loadState() {
       const p = new URLSearchParams(window.location.search);
       let d = {};
@@ -543,8 +656,18 @@
       }
       isAdminUser = Boolean(d.is_admin);
       fleetStations = Array.isArray(d.fleet) ? d.fleet : [];
+      apiUrl = String(d.api_url || "").replace(/\/+$/, "");
+      apiToken = String(d.api_token || "");
+      userId = String(d.uid || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : ""));
+
       applyStationView(d);
       renderFleetList();
+
+      if (apiUrl) {
+        document.getElementById("footerBar").textContent = "🟢 Connesso in tempo reale";
+        pollLiveState();
+        setInterval(pollLiveState, 3000);
+      }
     }
 
     function sendAction(action, opts = {}) {
@@ -553,7 +676,7 @@
       const extra = opts.extra || {};
       const btnEl = opts.btnEl || null;
 
-      const dataObj = { action, ...extra };
+      const dataObj = { action, uid: userId, ...extra };
       if (currentPid !== null && dataObj.pid === undefined) {
         dataObj.pid = currentPid;
       }
@@ -564,11 +687,34 @@
         dataObj.confirm = true;
       }
 
-      const payload = JSON.stringify(dataObj);
-
-      const execute = () => {
+      const execute = async () => {
         armedKeys.delete(action);
         if (btnEl) btnEl.classList.remove("armed");
+
+        // Modalità LIVE (fetch verso Cloudflare Tunnel -> resta dentro la WebApp!)
+        if (apiUrl) {
+          document.getElementById("footerBar").textContent = `⏳ Invio "${action}"...`;
+          try {
+            const res = await fetch(`${apiUrl}/api/action`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-API-Token": apiToken
+              },
+              body: JSON.stringify(dataObj)
+            });
+            const out = await res.json();
+            document.getElementById("footerBar").textContent = out.message || (out.ok ? "Fatto" : "Errore");
+            if (out.message) showLiveText(out.message);
+            setTimeout(pollLiveState, 800);
+          } catch (e) {
+            document.getElementById("footerBar").textContent = `⚠️ Errore connessione al PC: ${e.message}`;
+          }
+          return;
+        }
+
+        // Fallback classico Telegram (se TG_API_URL non è configurato)
+        const payload = JSON.stringify(dataObj);
         if (tg && typeof tg.sendData === "function") {
           tg.sendData(payload);
           tg.close();
