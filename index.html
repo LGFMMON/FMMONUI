@@ -72,7 +72,8 @@
     .pc-count-badge { background: var(--card-in); border: 1px solid var(--border); padding: 3px 8px; border-radius: 6px; font-weight: 600; color: #dbe4f0; }
 
     /* WORKSPACE PC (2 COLONNE) */
-    .workspace { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(330px, 1fr); gap: 14px; align-items: start; }
+    .left-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .pid-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 14px; }
     .pid-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pid-tab { border: 1px solid var(--border); background: var(--card-in); color: var(--muted); font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 7px; cursor: pointer; }
@@ -98,7 +99,34 @@
 
     .sidebar { display: flex; flex-direction: column; gap: 10px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; }
-    .card-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 9px; }
+    .card-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; }
+
+    /* RENDER CONTROL PANEL (TABBED) */
+    .rc-tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border-soft); padding-bottom: 8px; flex-wrap: wrap; }
+    .rc-tab { border: 1px solid var(--border); background: var(--card-in); color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: 7px; cursor: pointer; transition: all 0.15s ease; }
+    .rc-tab.active { background: var(--blue-bg); border-color: var(--blue-bd); color: #bfdbfe; }
+    .rc-pane { display: none; flex-direction: column; gap: 10px; }
+    .rc-pane.active { display: flex; }
+
+    .cam-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 7px; max-height: 220px; overflow-y: auto; padding-right: 2px; }
+    .cam-item { background: var(--card-in); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+    .cam-item:hover { background: var(--card-hover); border-color: #3b82f6; }
+    .cam-item.on { border-color: var(--green-bd); background: rgba(34, 197, 94, 0.08); }
+    .cam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .cam-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+    .cam-badge.on { background: var(--green-bg); color: #86efac; border: 1px solid var(--green-bd); }
+    .cam-badge.off { background: var(--slate-bg); color: var(--muted); border: 1px solid var(--border); }
+
+    .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .param-field { display: flex; flex-direction: column; gap: 5px; }
+    .param-field.full { grid-column: 1 / -1; }
+    .param-field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .param-input-row { display: flex; gap: 6px; }
+    .param-input { flex: 1; min-width: 0; background: #0d1420; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); padding: 7px 10px; font-size: 12.5px; outline: none; }
+    .param-input:focus { border-color: var(--blue-bd); }
+    .preset-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .preset-btn { border: 1px solid var(--border); background: var(--card-in); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 3px 8px; border-radius: 5px; cursor: pointer; }
+    .preset-btn:hover { color: var(--text); border-color: var(--blue-bd); }
 
     .meta-table { display: grid; grid-template-columns: 62px minmax(0, 1fr); row-gap: 6px; column-gap: 10px; font-size: 12.5px; align-items: center; }
     .meta-key { color: var(--muted); }
@@ -119,6 +147,8 @@
     .btn.full { grid-column: 1 / -1; }
     .btn.primary { background: var(--blue); border-color: #5b9bf8; color: #fff; }
     .btn.primary:hover { background: var(--blue-hover); }
+    .btn.success { background: #16a34a; border-color: #4ade80; color: #fff; }
+    .btn.success:hover { background: #22c55e; }
     .btn.danger { background: var(--red); border-color: #f87171; color: #fff; }
     .btn.danger:hover { background: var(--red-hover); }
     .ico-red { color: #f87171; font-size: 11px; }
@@ -131,6 +161,7 @@
     @media (max-width: 980px) {
       .workspace { grid-template-columns: 1fr; }
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .param-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -172,25 +203,104 @@
       </div>
 
       <main class="workspace">
-        <!-- LEFT: VFB PREVIEW -->
-        <section class="vfb-panel">
-          <div class="vfb-top-bar">
-            <div class="vfb-badge" id="vfbTopBadge">VFB Preview — Pass 0 • Noise N/D</div>
-            <div class="vfb-badge" id="hwBadge" style="color:var(--muted)">CPU — | RAM —</div>
-          </div>
-          <div class="vfb-frame">
-            <img id="vfbImg" src="" alt="VFB Preview" style="display:none" />
-            <div class="vfb-placeholder" id="vfbPlaceholder">
-              <strong>In attesa della prima anteprima VFB</strong>
-              <span>Premi "Screen VFB" oppure attendi lo scatto automatico da 3ds Max</span>
+        <!-- LEFT COLUMN: VFB + PANNELLO BATCH / CAMERE / PARAMETRI -->
+        <div class="left-col">
+          <section class="vfb-panel">
+            <div class="vfb-top-bar">
+              <div class="vfb-badge" id="vfbTopBadge">VFB Preview — Pass 0 • Noise N/D</div>
+              <div class="vfb-badge" id="hwBadge" style="color:var(--muted)">CPU — | RAM —</div>
             </div>
-            <div class="vfb-overlay-tl" id="vfbOverlayTime">—</div>
-          </div>
-          <div class="vfb-progress-box">
-            <div class="vfb-progress-text" id="vfbProgressText">Standby • In attesa di render attivo</div>
-            <div class="bar-track"><div class="bar-fill blue" id="vfbMainBar" style="width:0%"></div></div>
-          </div>
-        </section>
+            <div class="vfb-frame">
+              <img id="vfbImg" src="" alt="VFB Preview" style="display:none" />
+              <div class="vfb-placeholder" id="vfbPlaceholder">
+                <strong>In attesa della prima anteprima VFB</strong>
+                <span>Premi "Screen VFB" oppure attendi lo scatto automatico da 3ds Max</span>
+              </div>
+              <div class="vfb-overlay-tl" id="vfbOverlayTime">—</div>
+            </div>
+            <div class="vfb-progress-box">
+              <div class="vfb-progress-text" id="vfbProgressText">Standby • In attesa di render attivo</div>
+              <div class="bar-track"><div class="bar-fill blue" id="vfbMainBar" style="width:0%"></div></div>
+            </div>
+          </section>
+
+          <!-- RIQUADRO: CONTROLLO RENDER (BATCH, SINGOLO, CAMERE, PARAMETRI) -->
+          <section class="card">
+            <div class="card-title">
+              <span>Controllo Render &amp; Coda</span>
+              <span style="font-size:10.5px;color:var(--blue-bd);font-weight:600" id="rcPidBadge">PID —</span>
+            </div>
+
+            <div class="rc-tabs">
+              <button class="rc-tab active" data-pane="paneBatch" onclick="switchRcTab(this)">▶ Batch &amp; Camere</button>
+              <button class="rc-tab" data-pane="paneSingle" onclick="switchRcTab(this)">🎬 Render Singolo</button>
+              <button class="rc-tab" data-pane="paneParams" onclick="switchRcTab(this)">⚙️ Parametri Render</button>
+            </div>
+
+            <!-- TAB 1: BATCH & CAMERE ON/OFF -->
+            <div class="rc-pane active" id="paneBatch">
+              <div class="btn-grid">
+                <button class="btn success" id="btnStartBatch" onclick="sendCmd('bstart')">▶ Avvia Batch Render</button>
+                <button class="btn" onclick="sendCmd('bfull')">⊞ Aggiorna Griglia Viewport</button>
+              </div>
+              <div style="font-size:11.5px;color:var(--muted)" id="batchCamCount">Camere in coda Batch: — (tocca una camera per attivarla o disattivarla)</div>
+              <div class="cam-list" id="batchCamList"></div>
+            </div>
+
+            <!-- TAB 2: RENDER SINGOLO -->
+            <div class="rc-pane" id="paneSingle">
+              <div class="btn-grid">
+                <button class="btn primary" onclick="sendCmd('rsingle', '__CURRENT_VIEW__')">🖥 Renderizza Viewport Attuale</button>
+                <button class="btn" onclick="sendCmd('scams')">↻ Rileggi Camere Scena</button>
+              </div>
+              <div style="font-size:11.5px;color:var(--muted)">Seleziona una camera specifica per avviare il render singolo:</div>
+              <div class="cam-list" id="sceneCamList"></div>
+            </div>
+
+            <!-- TAB 3: PARAMETRI RENDER -->
+            <div class="rc-pane" id="paneParams">
+              <div class="param-grid">
+                <div class="param-field">
+                  <label>⏱ Time Limit (minuti, 0 = ∞)</label>
+                  <div class="param-input-row">
+                    <input type="number" min="0" step="1" class="param-input" id="inTimeMin" placeholder="es. 30" />
+                    <button class="btn primary" onclick="applyTimeParam()">Imposta</button>
+                  </div>
+                  <div class="preset-row">
+                    <button class="preset-btn" onclick="quickSetTime(15)">15m</button>
+                    <button class="preset-btn" onclick="quickSetTime(30)">30m</button>
+                    <button class="preset-btn" onclick="quickSetTime(60)">60m</button>
+                    <button class="preset-btn" onclick="quickSetTime(120)">120m</button>
+                    <button class="preset-btn" onclick="quickSetTime(0)">∞</button>
+                  </div>
+                </div>
+
+                <div class="param-field">
+                  <label>🎛 Noise Target (%, 0 = ∞)</label>
+                  <div class="param-input-row">
+                    <input type="number" min="0" step="0.1" class="param-input" id="inNoisePct" placeholder="es. 3.5" />
+                    <button class="btn primary" onclick="applyNoiseParam()">Imposta</button>
+                  </div>
+                  <div class="preset-row">
+                    <button class="preset-btn" onclick="quickSetNoise(2.5)">2.5%</button>
+                    <button class="preset-btn" onclick="quickSetNoise(3.0)">3.0%</button>
+                    <button class="preset-btn" onclick="quickSetNoise(4.0)">4.0%</button>
+                    <button class="preset-btn" onclick="quickSetNoise(5.0)">5.0%</button>
+                    <button class="preset-btn" onclick="quickSetNoise(0)">∞</button>
+                  </div>
+                </div>
+
+                <div class="param-field full">
+                  <label>📁 Cartella Output (nome nuova cartella o percorso completo)</label>
+                  <div class="param-input-row">
+                    <input type="text" class="param-input" id="inOutPath" placeholder="es. Villa_Rossi/01" />
+                    <button class="btn primary" onclick="applyPathParam()">Applica Path</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
 
         <!-- RIGHT: SIDEBAR -->
         <aside class="sidebar">
@@ -252,9 +362,9 @@
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) { tg.ready(); tg.expand(); }
 
-    let selectedPc = null;     // null => Stanza Studio; string => nome PC aperto
-    let selectedPid = null;    // null => primo PID rendering/attivo
-    let lastStudioData = [];   // elenco PC con tutte le istanze
+    let selectedPc = null;
+    let selectedPid = null;
+    let lastStudioData = [];
     let lastRootStatus = null;
 
     function showToast(msg) {
@@ -263,6 +373,14 @@
       el.classList.add("show");
       clearTimeout(window.__toastTimer);
       window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function switchRcTab(btn) {
+      document.querySelectorAll(".rc-tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".rc-pane").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      const target = document.getElementById(btn.dataset.pane);
+      if (target) target.classList.add("active");
     }
 
     function safeSlug(name) {
@@ -405,6 +523,7 @@
       document.getElementById("pcHeader").textContent = `RENDER MONITOR — ${pc.pc_name}`;
       document.getElementById("subHeader").textContent = "Workstation Studio • 3ds Max & Corona";
       document.getElementById("pidPill").textContent = inst.pid ? `PID ${inst.pid}` : "PID —";
+      document.getElementById("rcPidBadge").textContent = inst.pid ? `PID ${inst.pid}` : "PID —";
 
       const statePill = document.getElementById("statePill");
       statePill.className = "pill " + info.cls;
@@ -412,7 +531,7 @@
       document.getElementById("statusDot").className = "status-dot " + info.dot;
       document.getElementById("dotWrap").className = "status-dot-wrap " + info.dot;
 
-      // Tabs dei PID aperti su questo PC
+      // Tabs dei PID aperti
       const pidTabs = document.getElementById("pidTabs");
       if (!insts.length) {
         pidTabs.innerHTML = `<span class="pill">Nessun PID 3ds Max attivo</span>`;
@@ -453,6 +572,75 @@
       document.getElementById("vfbProgressText").textContent =
         inst.rendering ? `Rendering Pass ${passes} • Noise ${noise > 0 ? noise.toFixed(2) + "%" : "in calcolo"} • ETA ${etaStr}` : `${info.txt} • ${inst.file_name || "Pronto"}`;
       document.getElementById("vfbMainBar").style.width = `${pct}%`;
+
+      // --- POPOLA TAB BATCH & CAMERE ---
+      const cams = Array.isArray(inst.cams) ? inst.cams : [];
+      const enCnt = cams.filter(c => c.enabled !== false).length;
+      document.getElementById("btnStartBatch").textContent = cams.length ? `▶ Avvia Batch (${enCnt} ON)` : "▶ Avvia Batch Render";
+      document.getElementById("batchCamCount").textContent =
+        `Camere in coda Batch: ${enCnt}/${cams.length} ON (clicca una camera per attivare/disattivare)`;
+      const batchListEl = document.getElementById("batchCamList");
+      if (!cams.length) {
+        batchListEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">Nessuna camera trovata nel Batch Render di questo PID.</div>`;
+      } else {
+        batchListEl.innerHTML = cams.map(c => {
+          const isOn = c.enabled !== false;
+          return `
+            <div class="cam-item ${isOn ? "on" : ""}" onclick="sendCmd('tcam', '${c.idx}')">
+              <span class="cam-name">#${c.idx} ${c.name || "Vista " + c.idx}</span>
+              <span class="cam-badge ${isOn ? "on" : "off"}">${isOn ? "ON" : "OFF"}</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // --- POPOLA TAB RENDER SINGOLO ---
+      const scams = Array.isArray(inst.scene_cams) ? inst.scene_cams : [];
+      const sceneListEl = document.getElementById("sceneCamList");
+      if (!scams.length) {
+        sceneListEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">Premi "↻ Rileggi Camere Scena" per caricare la lista completa di 3ds Max.</div>`;
+      } else {
+        sceneListEl.innerHTML = scams.map(c => `
+          <div class="cam-item" onclick="sendCmd('rsingle', '${c.idx}|${String(c.name || "").replace(/'/g, "")}')">
+            <span class="cam-name">📷 #${c.idx} ${c.name || "Camera"}</span>
+            <span class="cam-badge on">AVVIA</span>
+          </div>
+        `).join("");
+      }
+
+      // --- PRECOMPILA PARAMETRI RENDER (solo se l'utente non li sta editando) ---
+      const inTime = document.getElementById("inTimeMin");
+      const inNoise = document.getElementById("inNoisePct");
+      const inPath = document.getElementById("inOutPath");
+      if (document.activeElement !== inTime && inst.target_time_min != null) inTime.value = inst.target_time_min;
+      if (document.activeElement !== inNoise && inst.target_noise != null) inNoise.value = inst.target_noise;
+      if (document.activeElement !== inPath && inst.out_dir) inPath.value = inst.out_dir;
+    }
+
+    function applyTimeParam() {
+      const val = document.getElementById("inTimeMin").value.trim();
+      if (val === "") { showToast("Inserisci un numero di minuti (0 = ∞)"); return; }
+      sendCmd("set_time", val);
+    }
+    function quickSetTime(val) {
+      document.getElementById("inTimeMin").value = val;
+      sendCmd("set_time", String(val));
+    }
+
+    function applyNoiseParam() {
+      const val = document.getElementById("inNoisePct").value.trim();
+      if (val === "") { showToast("Inserisci un valore di Noise % (0 = ∞)"); return; }
+      sendCmd("set_noise", val);
+    }
+    function quickSetNoise(val) {
+      document.getElementById("inNoisePct").value = val;
+      sendCmd("set_noise", String(val));
+    }
+
+    function applyPathParam() {
+      const val = document.getElementById("inOutPath").value.trim();
+      if (!val) { showToast("Inserisci un nome cartella o percorso completo"); return; }
+      sendCmd("set_path", val);
     }
 
     async function loadVfbImage(pcName, pid) {
@@ -462,7 +650,7 @@
       const slug = safeSlug(pcName || selectedPc || "");
       const targetPid = pid || selectedPid;
 
-      // Isolamento rigoroso per PID: nessun fallback su file condivisi di altri PID
+      // Isolamento rigoroso per PID
       const candidates = [];
       if (slug && targetPid) {
         candidates.push(`pcs/${slug}_${targetPid}.jpg`);
@@ -491,7 +679,6 @@
         }
       }
 
-      // Nessuna immagine per questo PID -> pulisci l'img precedente e mostra il placeholder
       img.src = "";
       img.style.display = "none";
       ph.style.display = "block";
@@ -518,13 +705,11 @@
       try {
         const data = await fetchJsonFromGh("status.json", token);
         lastRootStatus = data;
-
         if (Array.isArray(data.studio_pcs) && data.studio_pcs.length > 0) {
           lastStudioData = data.studio_pcs;
         } else {
           lastStudioData = [data];
         }
-
         if (selectedPc) {
           renderPcView();
           await loadVfbImage(selectedPc, selectedPid);
@@ -537,7 +722,7 @@
       }
     }
 
-    async function sendCmd(action) {
+    async function sendCmd(action, value = null) {
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
       const token = getGhToken(true);
       if (!token) { showToast("Token non inserito"); return; }
@@ -548,6 +733,7 @@
         action,
         pc_name: pcName,
         pid: selectedPid || null,
+        value: value !== null ? String(value) : "",
       };
       const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
 
@@ -570,7 +756,7 @@
         const pRes = await fetch(apiUrl, { method: "PUT", headers, body: JSON.stringify(putBody) });
         if (!pRes.ok) throw new Error("HTTP " + pRes.status);
         showToast(`✅ ${action.toUpperCase()} inviato a ${pcName}${selectedPid ? " (PID " + selectedPid + ")" : ""}`);
-        setTimeout(() => refreshAll(false), 3500);
+        setTimeout(() => refreshAll(false), 3000);
       } catch (e) {
         showToast("❌ Errore invio comando (verifica il token)");
       }
