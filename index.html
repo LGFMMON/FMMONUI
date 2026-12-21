@@ -461,10 +461,16 @@
       const token = getGhToken(false);
       const slug = safeSlug(pcName || selectedPc || "");
       const targetPid = pid || selectedPid;
+
+      // Isolamento rigoroso per PID: nessun fallback su file condivisi di altri PID
       const candidates = [];
-      if (slug && targetPid) candidates.push(`pcs/${slug}_${targetPid}.jpg`);
-      if (slug) candidates.push(`pcs/${slug}.jpg`);
-      candidates.push("vfb.jpg");
+      if (slug && targetPid) {
+        candidates.push(`pcs/${slug}_${targetPid}.jpg`);
+      } else if (slug) {
+        candidates.push(`pcs/${slug}.jpg`);
+      } else {
+        candidates.push("vfb.jpg");
+      }
 
       for (const path of candidates) {
         if (token) {
@@ -485,6 +491,8 @@
         }
       }
 
+      // Nessuna immagine per questo PID -> pulisci l'img precedente e mostra il placeholder
+      img.src = "";
       img.style.display = "none";
       ph.style.display = "block";
     }
