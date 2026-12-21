@@ -148,7 +148,7 @@
       overflow-y: auto;
       padding-right: 4px;
     }
-    .cam-item { background: var(--card-in); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; cursor: pointer; min-width: 0; }
+    .cam-item { background: var(--card-in); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; cursor: pointer; min-width: 0; user-select: none; }
     .cam-item:hover { background: var(--card-hover); border-color: #3b82f6; }
     .cam-item.on { border-color: var(--green-bd); background: rgba(34, 197, 94, 0.08); }
     .cam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; min-width: 0; }
@@ -433,6 +433,8 @@
     let layoutPref = localStorage.getItem("fmmon_layout_pref") || "auto";
     let mobileSec = "vfb";
     let eventLogs = [];
+    let cmdQueue = [];
+    let isProcessingQueue = false;
 
     function addLog(msg) {
       const ts = new Date().toLocaleTimeString("it-IT");
@@ -780,45 +782,93 @@
       }
     }
 
-    async function sendCmd(action, value = null) {
+    function toggleCamOptimistic(camIdx) {
+      const pc = lastStudioData.find(p => p.pc_name === selectedPc) || lastStudioData[0];
+      if (!pc || !Array.isArray(pc.instances)) return;
+      const inst = pc.instances.find(x => Number(x.pid) === Number(selectedPid));
+      if (!inst || !Array.isArray(inst.cams)) return;
+      const cam = inst.cams.find(c => String(c.idx) === String(camIdx));
+      if (cam) {
+        cam.enabled = (cam.enabled === false) ? true : false;
+        renderPcView(); // Aggiornamento visivo ISTANTANEO (0ms)
+      }
+    }
+
+    function sendCmd(action, value = null) {
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
       const token = getGhToken(true);
       if (!token) { showToast("Token non inserito"); return; }
 
+      if (action === "tcam" && value !== null) {
+        toggleCamOptimistic(value);
+      }
+
       const pcName = selectedPc || (lastRootStatus && lastRootStatus.pc_name) || "";
-      const payloadObj = {
-        id: String(Date.now()),
+      cmdQueue.push({
+        id: String(Date.now()) + "_" + Math.floor(Math.random() * 1000),
         action,
         pc_name: pcName,
         pid: selectedPid || null,
         value: value !== null ? String(value) : "",
-      };
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+        token,
+      });
+      processCmdQueue();
+    }
 
-      try {
-        const headers = {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/vnd.github+json",
-          "Content-Type": "application/json",
-        };
-        const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/cmd.json`;
-        let sha = null;
-        const gRes = await fetch(apiUrl, { headers, cache: "no-store" });
-        if (gRes.ok) sha = (await gRes.json()).sha || null;
+    async function processCmdQueue() {
+      if (isProcessingQueue) return;
+      isProcessingQueue = true;
 
-        const putBody = { message: `cmd ${action} ${pcName}`, content: encoded };
-        if (sha) putBody.sha = sha;
-        const pRes = await fetch(apiUrl, { method: "PUT", headers, body: JSON.stringify(putBody) });
-        if (!pRes.ok) throw new Error("HTTP " + pRes.status);
+      while (cmdQueue.length > 0) {
+        const item = cmdQueue.shift();
+        let sent = false;
 
-        const label = `${action.toUpperCase()} → ${pcName}${selectedPid ? " (PID " + selectedPid + ")" : ""}`;
-        showToast(`✅ ${label}`);
-        addLog(label + (value ? ` [${value}]` : ""));
-        setTimeout(() => refreshAll(false), 3000);
-      } catch (e) {
-        showToast("❌ Errore invio comando (verifica il token)");
-        addLog(`Errore invio ${action}`);
+        for (let attempt = 0; attempt < 2 && !sent; attempt++) {
+          try {
+            const headers = {
+              "Authorization": `Bearer ${item.token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+            };
+            const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/cmd.json?t=${Date.now()}`;
+            let sha = null;
+            const gRes = await fetch(apiUrl, { headers, cache: "no-store" });
+            if (gRes.ok) sha = (await gRes.json()).sha || null;
+
+            const payloadObj = {
+              id: item.id,
+              action: item.action,
+              pc_name: item.pc_name,
+              pid: item.pid,
+              value: item.value,
+            };
+            const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+            const putBody = { message: `cmd ${item.action} ${item.pc_name}`, content: encoded };
+            if (sha) putBody.sha = sha;
+
+            const pRes = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/cmd.json`, {
+              method: "PUT",
+              headers,
+              body: JSON.stringify(putBody),
+            });
+            if (pRes.status === 409) continue; // Conflitto sha: riprova subito con sha fresco
+            if (!pRes.ok) throw new Error("HTTP " + pRes.status);
+
+            sent = true;
+            const label = `${item.action.toUpperCase()} → ${item.pc_name}${item.pid ? " (PID " + item.pid + ")" : ""}`;
+            showToast(`✅ ${label}`);
+            addLog(label + (item.value ? ` [${item.value}]` : ""));
+          } catch (e) {
+            if (attempt === 1) {
+              showToast(`❌ Errore invio ${item.action}`);
+              addLog(`Errore invio ${item.action} [${item.value}]`);
+            }
+          }
+        }
       }
+
+      isProcessingQueue = false;
+      setTimeout(() => refreshAll(false), 2500);
     }
 
     function confirmReboot() {
