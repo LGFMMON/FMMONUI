@@ -722,6 +722,26 @@
     async function loadVfbImage() {
       const img = document.getElementById("vfbImg");
       const ph = document.getElementById("vfbPlaceholder");
+      const token = localStorage.getItem("fmmon_gh_token") || "";
+      if (token) {
+        try {
+          const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/vfb.jpg?t=${Date.now()}`, {
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+            },
+            cache: "no-store",
+          });
+          if (res.ok) {
+            const meta = await res.json();
+            const b64 = (meta.content || "").replace(/\s/g, "");
+            img.src = `data:image/jpeg;base64,${b64}`;
+            img.style.display = "block";
+            ph.style.display = "none";
+            return;
+          }
+        } catch (e) {}
+      }
       const url = `./vfb.jpg?t=${Date.now()}`;
       const testImg = new Image();
       testImg.onload = () => {
@@ -737,20 +757,36 @@
     }
 
     async function refreshAll(manual = false) {
+      const token = localStorage.getItem("fmmon_gh_token") || "";
       try {
-        const res = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        let data;
+        if (token) {
+          const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/status.json?t=${Date.now()}`, {
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+            },
+            cache: "no-store",
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const meta = await res.json();
+          const raw = decodeURIComponent(escape(atob((meta.content || "").replace(/\s/g, ""))));
+          data = JSON.parse(raw);
+        } else {
+          const res = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          data = await res.json();
+        }
         renderSnapshot(data);
         await loadVfbImage();
-        if (manual) showToast("Stato aggiornato");
+        if (manual) showToast("Stato aggiornato (live)");
       } catch (e) {
         const statePill = document.getElementById("statePill");
         statePill.textContent = "OFFLINE";
         statePill.className = "pill alert";
         document.getElementById("statusDot").className = "status-dot alert";
         document.getElementById("dotWrap").className = "status-dot-wrap alert";
-        if (manual) showToast("status.json non ancora presente nel repo");
+        if (manual) showToast("Errore lettura status.json");
       }
     }
 
