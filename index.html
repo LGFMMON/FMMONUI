@@ -314,12 +314,13 @@
       document.getElementById("studioView").style.display = "none";
       document.getElementById("pcView").style.display = "flex";
       renderPcView();
-      loadVfbImage(pcName);
+      loadVfbImage(pcName, selectedPid);
     }
 
     function selectPid(pid) {
       selectedPid = Number(pid);
       renderPcView();
+      loadVfbImage(selectedPc, selectedPid);
     }
 
     function getOverallPillInfo(overall) {
@@ -454,12 +455,16 @@
       document.getElementById("vfbMainBar").style.width = `${pct}%`;
     }
 
-    async function loadVfbImage(pcName) {
+    async function loadVfbImage(pcName, pid) {
       const img = document.getElementById("vfbImg");
       const ph = document.getElementById("vfbPlaceholder");
       const token = getGhToken(false);
       const slug = safeSlug(pcName || selectedPc || "");
-      const candidates = slug ? [`pcs/${slug}.jpg`, "vfb.jpg"] : ["vfb.jpg"];
+      const targetPid = pid || selectedPid;
+      const candidates = [];
+      if (slug && targetPid) candidates.push(`pcs/${slug}_${targetPid}.jpg`);
+      if (slug) candidates.push(`pcs/${slug}.jpg`);
+      candidates.push("vfb.jpg");
 
       for (const path of candidates) {
         if (token) {
@@ -514,7 +519,7 @@
 
         if (selectedPc) {
           renderPcView();
-          await loadVfbImage(selectedPc);
+          await loadVfbImage(selectedPc, selectedPid);
         } else {
           renderStudioView();
         }
