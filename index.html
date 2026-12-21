@@ -601,7 +601,7 @@
     // =========================================================================
     // CONFIGURAZIONE: sostituisci SOLO con lo username del tuo bot (senza @)
     // =========================================================================
-    const BOT_USERNAME = "Fmrenderbot";
+    const BOT_USERNAME = "TUO_BOT_USERNAME";
     const REFRESH_INTERVAL_MS = 20000;
 
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -754,19 +754,54 @@
       }
     }
 
-    function sendCmd(action) {
+    const GH_REPO = "lgfmmon/FMMONUI";
+
+    function getGhToken() {
+      let tok = localStorage.getItem("fmmon_gh_token") || "";
+      if (!tok) {
+        tok = (window.prompt("Inserisci il tuo GitHub Token (solo la prima volta, resta salvato SOLO su questo dispositivo):") || "").trim();
+        if (tok) localStorage.setItem("fmmon_gh_token", tok);
+      }
+      return tok;
+    }
+
+    async function sendCmd(action) {
       if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
-      if (!BOT_USERNAME || BOT_USERNAME === "TUO_BOT_USERNAME") {
-        showToast("Imposta BOT_USERNAME dentro index.html");
+      const token = getGhToken();
+      if (!token) {
+        showToast("Token non inserito: comando annullato");
         return;
       }
-      const deepLink = `https://t.me/${BOT_USERNAME}?start=cmd_${action}`;
-      if (tg && tg.openTelegramLink) {
-        tg.openTelegramLink(deepLink);
-      } else {
-        window.open(deepLink, "_blank");
+      const pcName = selectedPc || (lastStatusData && lastStatusData.pc_name) || "";
+      const payloadObj = { id: String(Date.now()), action, pc_name: pcName };
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+
+      try {
+        const headers = {
+          "Authorization": `Bearer ${token}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json",
+        };
+        const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/cmd.json`;
+        let sha = null;
+        const gRes = await fetch(apiUrl, { headers, cache: "no-store" });
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          sha = gData.sha || null;
+        }
+        const putBody = { message: `cmd ${action}`, content: encoded };
+        if (sha) putBody.sha = sha;
+
+        const pRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(putBody),
+        });
+        if (!pRes.ok) throw new Error("HTTP " + pRes.status);
+        showToast(`✅ Comando ${action.toUpperCase()} inviato (rimani nell'app)`);
+      } catch (e) {
+        showToast("❌ Errore invio comando (verifica il token)");
       }
-      showToast(`Comando inviato: ${action.toUpperCase()}`);
     }
 
     function confirmReboot() {
