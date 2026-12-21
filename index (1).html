@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Render Monitor — Studio Dashboard</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b111b;
+      --bg-grad: radial-gradient(circle at 18% 0%, #162235 0%, #0b111b 55%);
+      --card: #131c29;
+      --card-in: #1a2435;
+      --card-hover: #212e43;
+      --border: #263349;
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --text: #f1f5f9;
+      --muted: #8ea0b8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --green-bd: rgba(34, 197, 94, 0.55);
+      --blue: #2f7cf6;
+      --blue-hover: #3b88ff;
+      --blue-bg: rgba(47, 124, 246, 0.16);
+      --blue-bd: rgba(96, 165, 250, 0.55);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --amber-bd: rgba(245, 158, 11, 0.55);
+      --red: #dc3535;
+      --red-hover: #ef4444;
+      --red-bg: rgba(220, 53, 53, 0.16);
+      --red-bd: rgba(248, 113, 113, 0.55);
+      --slate-bg: #1e293b;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* --- TOP HEADER --- */
+    .topbar {
+      background: rgba(19, 28, 41, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .status-dot-wrap {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--green-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .status-dot-wrap.idle { background: var(--amber-bg); }
+    .status-dot-wrap.alert { background: var(--red-bg); }
+
+    .status-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      transition: background 0.25s, box-shadow 0.25s;
+    }
+    .status-dot.idle { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .status-dot.alert { background: var(--red); box-shadow: 0 0 12px var(--red); }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--slate-bg);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .pill.admin {
+      background: var(--blue-bg);
+      border-color: var(--blue-bd);
+      color: #93c5fd;
+    }
+    .pill.rendering {
+      background: var(--green-bg);
+      border-color: var(--green-bd);
+      color: #86efac;
+    }
+    .pill.idle {
+      background: var(--amber-bg);
+      border-color: var(--amber-bd);
+      color: #fcd34d;
+    }
+    .pill.alert {
+      background: var(--red-bg);
+      border-color: var(--red-bd);
+      color: #fca5a5;
+    }
+
+    /* --- MAIN 2-COLUMN WORKSPACE --- */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* --- LEFT: VFB PREVIEW PANEL --- */
+    .vfb-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vfb-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .vfb-badge {
+      background: var(--card-in);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #dbe4f0;
+    }
+
+    .vfb-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090e16;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vfb-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .vfb-overlay-tl {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(11, 17, 27, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .vfb-placeholder {
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+    }
+    .vfb-placeholder strong {
+      display: block;
+      font-size: 15px;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .vfb-placeholder span {
+      font-size: 12px;
+    }
+
+    .vfb-progress-box {
+      background: var(--card-in);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .vfb-progress-text {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: #e2e8f0;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #0d1420;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+    .bar-fill.green { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .bar-fill.blue { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+
+    /* --- RIGHT: SIDEBAR CARDS --- */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 9px;
+    }
+
+    /* STATO SCENA */
+    .meta-table {
+      display: grid;
+      grid-template-columns: 62px minmax(0, 1fr);
+      row-gap: 6px;
+      column-gap: 10px;
+      font-size: 12.5px;
+      align-items: center;
+    }
+    .meta-key { color: var(--muted); }
+    .meta-val {
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* KPI STATS */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .kpi-box {
+      background: var(--card-in);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 7px 8px;
+    }
+    .kpi-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .kpi-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .prog-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+    .prog-row .pct-green { color: #4ade80; font-weight: 700; }
+    .prog-row .pct-blue { color: #60a5fa; font-weight: 700; }
+
+    /* BUTTONS */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-in);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--card-hover); border-color: #3b4f6e; }
+    .btn:active { transform: scale(0.98); }
+
+    .btn.full { grid-column: 1 / -1; }
+
+    .btn.primary {
+      background: var(--blue);
+      border-color: #5b9bf8;
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: var(--blue-hover); }
+
+    .btn.danger {
+      background: var(--red);
+      border-color: #f87171;
+      color: #ffffff;
+    }
+    .btn.danger:hover { background: var(--red-hover); }
+
+    .ico-red { color: #f87171; font-size: 11px; }
+    .ico-amber { color: #fbbf24; font-size: 11px; }
+    .ico-blue { color: #60a5fa; font-size: 11px; }
+
+    /* STUDIO SWITCHER */
+    .pc-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pc-tab {
+      border: 1px solid var(--border);
+      background: var(--card-in);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pc-tab.active {
+      background: var(--green-bg);
+      border-color: var(--green-bd);
+      color: #86efac;
+    }
+    .pc-tab.render:not(.active) {
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.35);
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--blue-bd);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 99;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* --- RESPONSIVE MOBILE --- */
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="status-dot-wrap" id="dotWrap">
+          <div class="status-dot" id="statusDot"></div>
+        </div>
+        <div style="min-width:0">
+          <div class="brand-title" id="pcHeader">RENDER MONITOR — PC-LUCA</div>
+          <div class="brand-sub">Workstation Studio • 3ds Max &amp; Corona</div>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill admin" id="rolePill">ADMIN</span>
+        <span class="pill rendering" id="statePill">ONLINE</span>
+        <span class="pill" id="pidPill">PID —</span>
+      </div>
+    </header>
+
+    <!-- MAIN 2-COLUMN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT: VFB PREVIEW -->
+      <section class="vfb-panel">
+        <div class="vfb-top-bar">
+          <div class="vfb-badge" id="vfbTopBadge">VFB Preview — Pass 0 • Noise N/D</div>
+          <div class="vfb-badge" id="hwBadge" style="color:var(--muted)">CPU — | RAM —</div>
+        </div>
+
+        <div class="vfb-frame">
+          <img id="vfbImg" src="" alt="VFB Preview" style="display:none" />
+          <div class="vfb-placeholder" id="vfbPlaceholder">
+            <strong>In attesa della prima anteprima VFB</strong>
+            <span>Premi "Screen VFB" oppure attendi lo scatto automatico da 3ds Max</span>
+          </div>
+          <div class="vfb-overlay-tl" id="vfbOverlayTime">PC-LUCA | Last updated: —</div>
+        </div>
+
+        <div class="vfb-progress-box">
+          <div class="vfb-progress-text" id="vfbProgressText">Standby • In attesa di render attivo</div>
+          <div class="bar-track">
+            <div class="bar-fill blue" id="vfbMainBar" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: SIDEBAR -->
+      <aside class="sidebar">
+        <!-- STATO SCENA -->
+        <div class="card">
+          <div class="card-title">Stato Scena</div>
+          <div class="meta-table">
+            <div class="meta-key">Scene</div>
+            <div class="meta-val" id="sceneName">Nessuna scena attiva</div>
+            <div class="meta-key">Camera</div>
+            <div class="meta-val" id="camName">—</div>
+          </div>
+        </div>
+
+        <!-- KPI STATS -->
+        <div class="card">
+          <div class="card-title">KPI Stats</div>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-lbl">Pass</div>
+              <div class="kpi-val" id="kpiPass">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-lbl">Noise</div>
+              <div class="kpi-val" id="kpiNoise">N/D</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-lbl">Tempo</div>
+              <div class="kpi-val" id="kpiTime">00:00:00</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-lbl">Rimanente</div>
+              <div class="kpi-val" id="kpiRem">00:00:00</div>
+            </div>
+          </div>
+
+          <div class="prog-row">
+            <span style="color:var(--muted)">Noise Target</span>
+            <span class="pct-green" id="noisePctLbl">0%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill green" id="noiseBar" style="width: 0%"></div>
+          </div>
+
+          <div class="prog-row">
+            <span style="color:var(--muted)">Time Limit</span>
+            <span class="pct-blue" id="timePctLbl">0%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill blue" id="timeBar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- COMANDI RAPIDI -->
+        <div class="card">
+          <div class="card-title">Comandi Rapidi</div>
+          <div class="btn-grid">
+            <button class="btn primary" onclick="refreshAll(true)">↻ Aggiorna Stato</button>
+            <button class="btn" onclick="sendCmd('vfb')">▣ Screen VFB</button>
+            <button class="btn" onclick="sendCmd('sstop')"><span class="ico-blue">⏸</span> Pausa / Riprendi</button>
+            <button class="btn" onclick="sendCmd('bstop')"><span class="ico-red">■</span> Stop Render</button>
+            <button class="btn full" onclick="sendCmd('bfull')">⊞ Griglia Viewport / Checkpoint</button>
+          </div>
+        </div>
+
+        <!-- COMANDI ADMIN -->
+        <div class="card">
+          <div class="card-title">Comandi Admin</div>
+          <div class="btn-grid">
+            <button class="btn" onclick="sendCmd('menu')"><span class="ico-amber">📂</span> Carica Scena</button>
+            <button class="btn" onclick="sendCmd('close')"><span class="ico-amber">✕</span> Chiudi Scena</button>
+            <button class="btn" onclick="sendCmd('relaunch')">↻ Rilancia Ultima</button>
+            <button class="btn danger" onclick="confirmReboot()">⚡ Riavvia PC</button>
+          </div>
+        </div>
+
+        <!-- POSTAZIONI STUDIO -->
+        <div class="card">
+          <div class="card-title">Postazioni Studio (Admin)</div>
+          <div class="pc-tabs" id="pcTabs">
+            <button class="pc-tab active">PC-LUCA (Live)</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAZIONE: sostituisci SOLO con lo username del tuo bot (senza @)
+    // =========================================================================
+    const BOT_USERNAME = "Fmrenderbot";
+    const REFRESH_INTERVAL_MS = 20000;
+
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    let selectedPc = null;
+    let lastStatusData = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function formatMs(ms) {
+      if (!ms || ms <= 0) return "00:00:00";
+      const tot = Math.floor(ms / 1000);
+      const h = Math.floor(tot / 3600);
+      const m = Math.floor((tot % 3600) / 60);
+      const s = tot % 60;
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function renderSnapshot(data) {
+      if (!data) return;
+      lastStatusData = data;
+
+      const pcName = data.pc_name || "WORKSTATION";
+      const overall = (data.overall || "STANDBY").toUpperCase();
+      const insts = Array.isArray(data.instances) ? data.instances : [];
+      const inst = insts.find(x => x.rendering) || insts[0] || {};
+
+      // Header
+      document.getElementById("pcHeader").textContent = `RENDER MONITOR — ${pcName}`;
+      document.getElementById("pidPill").textContent = inst.pid ? `PID ${inst.pid}` : "PID —";
+
+      const statePill = document.getElementById("statePill");
+      const dot = document.getElementById("statusDot");
+      const dotWrap = document.getElementById("dotWrap");
+      statePill.className = "pill";
+      dot.className = "status-dot";
+      dotWrap.className = "status-dot-wrap";
+
+      if (overall === "RENDERING") {
+        statePill.textContent = "RENDERING";
+        statePill.classList.add("rendering");
+      } else if (overall === "ALERT" || overall === "OFFLINE") {
+        statePill.textContent = overall;
+        statePill.classList.add("alert");
+        dot.classList.add("alert");
+        dotWrap.classList.add("alert");
+      } else {
+        statePill.textContent = overall === "IDLE_MAX" ? "IDLE / PAUSA" : "STANDBY";
+        statePill.classList.add("idle");
+        dot.classList.add("idle");
+        dotWrap.classList.add("idle");
+      }
+
+      // Scene & Camera
+      document.getElementById("sceneName").textContent = inst.file_name || "Nessuna scena attiva";
+      document.getElementById("camName").textContent = inst.cam_name || "—";
+
+      // KPIs
+      const passes = Number(inst.passes || 0);
+      const noise = Number(inst.noise || 0);
+      const pct = Math.max(0, Math.min(100, Number(inst.pct || 0)));
+      const etaStr = inst.eta_str ? inst.eta_str.replace(/^~/, "") : "00:00:00";
+
+      document.getElementById("kpiPass").textContent = passes;
+      document.getElementById("kpiNoise").textContent = noise > 0 ? `${noise.toFixed(2)}%` : "N/D";
+      document.getElementById("kpiTime").textContent = inst.render_ms ? formatMs(inst.render_ms) : "—";
+      document.getElementById("kpiRem").textContent = etaStr;
+
+      // Progress bars
+      document.getElementById("noisePctLbl").textContent = `${pct}%`;
+      document.getElementById("noiseBar").style.width = `${pct}%`;
+      const timePct = inst.time_pct != null ? Math.max(0, Math.min(100, Number(inst.time_pct))) : pct;
+      document.getElementById("timePctLbl").textContent = `${timePct}%`;
+      document.getElementById("timeBar").style.width = `${timePct}%`;
+
+      // VFB overlays & HW badge
+      document.getElementById("vfbTopBadge").textContent =
+        `VFB Preview — Pass ${passes} • Noise ${noise > 0 ? noise.toFixed(2) + "%" : "N/D"}`;
+      document.getElementById("hwBadge").textContent = data.hw_short || "HW OK";
+      document.getElementById("vfbOverlayTime").textContent =
+        `${pcName} | Last updated: ${data.updated_str || new Date().toLocaleTimeString("it-IT")}`;
+
+      const vfbText = overall === "RENDERING"
+        ? `Rendering Pass ${passes} • Noise ${noise > 0 ? noise.toFixed(2) + "%" : "in calcolo"} • ETA ${etaStr}`
+        : `${statePill.textContent} • ${inst.file_name || "Pronto"}`;
+      document.getElementById("vfbProgressText").textContent = vfbText;
+      document.getElementById("vfbMainBar").style.width = `${pct}%`;
+
+      // Studio PC tabs (supporta sia file singolo status.json sia lista studio_pcs se presente)
+      const tabsEl = document.getElementById("pcTabs");
+      const pcs = Array.isArray(data.studio_pcs) && data.studio_pcs.length
+        ? data.studio_pcs
+        : [{ pc_name: pcName, overall }];
+      tabsEl.innerHTML = pcs.map(p => {
+        const lbl = p.overall === "RENDERING" ? "Render" : (p.overall === "ALERT" ? "Allarme" : "Idle");
+        const isActive = (selectedPc || pcName) === p.pc_name;
+        const cls = `pc-tab ${isActive ? "active" : ""} ${p.overall === "RENDERING" ? "render" : ""}`;
+        return `<button class="${cls}" onclick="selectPc('${p.pc_name}')">${p.pc_name} (${lbl})</button>`;
+      }).join("");
+    }
+
+    function selectPc(name) {
+      selectedPc = name;
+      showToast(`Postazione selezionata: ${name}`);
+      if (lastStatusData) renderSnapshot(lastStatusData);
+    }
+
+    async function loadVfbImage() {
+      const img = document.getElementById("vfbImg");
+      const ph = document.getElementById("vfbPlaceholder");
+      const url = `./vfb.jpg?t=${Date.now()}`;
+      const testImg = new Image();
+      testImg.onload = () => {
+        img.src = url;
+        img.style.display = "block";
+        ph.style.display = "none";
+      };
+      testImg.onerror = () => {
+        img.style.display = "none";
+        ph.style.display = "block";
+      };
+      testImg.src = url;
+    }
+
+    async function refreshAll(manual = false) {
+      try {
+        const res = await fetch(`./status.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderSnapshot(data);
+        await loadVfbImage();
+        if (manual) showToast("Stato aggiornato");
+      } catch (e) {
+        const statePill = document.getElementById("statePill");
+        statePill.textContent = "OFFLINE";
+        statePill.className = "pill alert";
+        document.getElementById("statusDot").className = "status-dot alert";
+        document.getElementById("dotWrap").className = "status-dot-wrap alert";
+        if (manual) showToast("status.json non ancora presente nel repo");
+      }
+    }
+
+    function sendCmd(action) {
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+      if (!BOT_USERNAME || BOT_USERNAME === "TUO_BOT_USERNAME") {
+        showToast("Imposta BOT_USERNAME dentro index.html");
+        return;
+      }
+      const deepLink = `https://t.me/${BOT_USERNAME}?start=cmd_${action}`;
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(deepLink);
+      } else {
+        window.open(deepLink, "_blank");
+      }
+      showToast(`Comando inviato: ${action.toUpperCase()}`);
+    }
+
+    function confirmReboot() {
+      const ok = window.confirm("Vuoi davvero riavviare la workstation?");
+      if (ok) sendCmd("reboot");
+    }
+
+    refreshAll(false);
+    setInterval(() => refreshAll(false), REFRESH_INTERVAL_MS);
+  </script>
+</body>
+</html>
