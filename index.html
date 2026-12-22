@@ -151,10 +151,15 @@
     .cam-item { background: var(--card-in); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; cursor: pointer; min-width: 0; user-select: none; }
     .cam-item:hover { background: var(--card-hover); border-color: #3b82f6; }
     .cam-item.on { border-color: var(--green-bd); background: rgba(34, 197, 94, 0.08); }
+    .cam-item.done { border-color: var(--green-bd); background: rgba(34, 197, 94, 0.14); }
+    .cam-item.running { border-color: var(--blue-bd); background: rgba(47, 124, 246, 0.18); }
     .cam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; min-width: 0; }
     .cam-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
     .cam-badge.on { background: var(--green-bg); color: #86efac; border: 1px solid var(--green-bd); }
     .cam-badge.off { background: var(--slate-bg); color: var(--muted); border: 1px solid var(--border); }
+    .cam-badge.done { background: var(--green-bg); color: #86efac; border: 1px solid var(--green-bd); }
+    .cam-badge.running { background: var(--blue-bg); color: #93c5fd; border: 1px solid var(--blue-bd); }
+    .cam-badge.wait { background: var(--amber-bg); color: #fcd34d; border: 1px solid var(--amber-bd); }
 
     .param-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     .param-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -747,14 +752,50 @@
 
       const cams = Array.isArray(inst.cams) ? inst.cams : [];
       const enCnt = cams.filter(c => c.enabled !== false).length;
-      document.getElementById("btnStartBatch").textContent = cams.length ? `▶ Avvia Batch (${enCnt} ON)` : "▶ Avvia Batch Render";
-      document.getElementById("batchCamCount").textContent = `${enCnt}/${cams.length} ON`;
+      const bResults = inst.batch_results || {};
+      const curIdx = Number(inst.current_batch_idx || 0);
+      const isLiveBatch = !!(inst.rendering && inst.is_batch);
+      const doneCnt = Object.keys(bResults).length;
+
+      document.getElementById("btnStartBatch").textContent = isLiveBatch
+        ? `🟢 Batch in corso (${Math.min(enCnt, doneCnt + 1)}/${enCnt})`
+        : (cams.length ? `▶ Avvia Batch (${enCnt} ON)` : "▶ Avvia Batch Render");
+      document.getElementById("batchCamCount").textContent = isLiveBatch
+        ? `${doneCnt}/${enCnt} FATTE`
+        : `${enCnt}/${cams.length} ON`;
+
       document.getElementById("batchCamList").innerHTML = cams.length
         ? cams.map(c => {
+            const idx = Number(c.idx);
             const isOn = c.enabled !== false;
-            return `<div class="cam-item ${isOn ? "on" : ""}" onclick="sendCmd('tcam', '${c.idx}')">
-              <span class="cam-name">#${c.idx} ${c.name || "Vista " + c.idx}</span>
-              <span class="cam-badge ${isOn ? "on" : "off"}">${isOn ? "ON" : "OFF"}</span>
+            const res = bResults[idx] || bResults[String(idx)];
+            let rowCls = isOn ? "on" : "";
+            let badgeCls = isOn ? "on" : "off";
+            let badgeTxt = isOn ? "ON" : "OFF";
+            let namePrefix = "";
+
+            if (isLiveBatch || res) {
+              if (res) {
+                rowCls = "done";
+                badgeCls = "done";
+                badgeTxt = res.short_info ? `✓ ${res.short_info}` : "✓ FATTA";
+                namePrefix = "✅ ";
+              } else if (isLiveBatch && idx === curIdx) {
+                rowCls = "running";
+                badgeCls = "running";
+                badgeTxt = "IN CORSO";
+                namePrefix = "🟢 ";
+              } else if (isLiveBatch && isOn) {
+                rowCls = "";
+                badgeCls = "wait";
+                badgeTxt = "IN CODA";
+                namePrefix = "⏳ ";
+              }
+            }
+
+            return `<div class="cam-item ${rowCls}" onclick="${isLiveBatch ? "" : `sendCmd('tcam', '${c.idx}')`}" style="${isLiveBatch ? "cursor:default" : ""}">
+              <span class="cam-name">${namePrefix}#${c.idx} ${c.name || "Vista " + c.idx}</span>
+              <span class="cam-badge ${badgeCls}">${badgeTxt}</span>
             </div>`;
           }).join("")
         : `<div style="font-size:12px;color:var(--muted)">Nessuna camera configurata nel Batch Render.</div>`;
