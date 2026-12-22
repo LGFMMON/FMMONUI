@@ -1,0 +1,45 @@
+# ==========================================
+# CREDENZIALI, TOKEN E CONFIGURAZIONI SENSIBILI
+# ==========================================
+.env
+*.env
+master.env
+studio_config.json
+topics_map.json
+last_session.json
+
+# ==========================================
+# STATO LIVE, LOG E FILE TEMPORANEI
+# ==========================================
+_studio_live_status/
+cronologia_eventi.txt
+*.log
+*.tmp
+inst_*/
+autostart_err.txt
+autoconnect_next.txt
+tg_autostart.ms
+
+# ==========================================
+# ANTEPRIME VFB E IMMAGINI LOCALI TEMPORANEE
+# ==========================================
+dash_pc_*.jpg
+dash_pid_*.jpg
+studio_board_*.jpg
+cam_prev_*.jpg
+scam_prev_*.jpg
+lightmix_*.jpg
+stall_*.jpg
+*.jpg.tmp
+
+# ==========================================
+# PYTHON & SISTEMA OPERATIVO
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
