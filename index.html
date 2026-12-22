@@ -170,9 +170,7 @@
     .log-list { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
     .log-row { padding: 4px 7px; border-radius: 5px; background: #0d1420; border: 1px solid var(--border-soft); word-break: break-word; }
 
-    /* ======================================================================
-       LAYOUT DESKTOP: BENTO GRID STUDIO (tutto sott'occhio)
-       ====================================================================== */
+    /* LAYOUT DESKTOP: BENTO GRID STUDIO */
     body.layout-desktop .bento-top { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
     body.layout-desktop .bento-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     body.layout-desktop .bento-bottom {
@@ -183,9 +181,7 @@
     }
     body.layout-desktop .mobile-nav { display: none !important; }
 
-    /* ======================================================================
-       LAYOUT MOBILE: MOBILE-FIRST CARD CON BOTTOM NAVIGATION BAR
-       ====================================================================== */
+    /* LAYOUT MOBILE */
     body.layout-mobile .app { padding-bottom: 80px; }
     body.layout-mobile .bento-top,
     body.layout-mobile .bento-bottom { display: flex; flex-direction: column; gap: 10px; }
@@ -210,6 +206,18 @@
     .lightbox.open { display: flex; }
     .lightbox img { max-width: 96vw; max-height: 86vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); }
     .lightbox-bar { margin-top: 12px; display: flex; gap: 10px; }
+
+    /* MAX BROWSER MODAL */
+    .modal-bg { position: fixed; inset: 0; background: rgba(5, 9, 15, 0.86); z-index: 210; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal-card { width: min(680px, 96vw); max-height: 84vh; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .browser-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); background: #0d1420; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 9px; word-break: break-all; }
+    .browser-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 56vh; padding-right: 4px; }
+    .browser-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card-in); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+    .browser-row:hover { border-color: #3b82f6; background: var(--card-hover); }
+    .browser-name { font-size: 12.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .browser-sub { font-size: 10.5px; color: var(--muted); }
 
     /* TOAST */
     .toast { position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%) translateY(16px); background: rgba(15, 23, 42, 0.96); border: 1px solid var(--blue-bd); color: var(--text); padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 250; white-space: nowrap; }
@@ -259,7 +267,7 @@
         <div class="pid-tabs" id="pidTabs"></div>
       </div>
 
-      <!-- FASCIA SUPERIORE BENTO: VFB + STATO/KPI/RAPIDI -->
+      <!-- FASCIA SUPERIORE BENTO -->
       <div class="bento-top">
         <section class="vfb-panel m-active" data-msec="vfb">
           <div class="vfb-top-bar">
@@ -318,13 +326,14 @@
               <button class="btn" onclick="sendCmd('bstop')"><span class="ico-red">■</span> Stop Batch</button>
               <button class="btn" onclick="sendCmd('close')"><span class="ico-amber">✕</span> Chiudi Scena</button>
               <button class="btn" onclick="sendCmd('relaunch')">↻ Rilancia Ultima</button>
+              <button class="btn primary full" onclick="openMaxBrowser()">📂 Apri Scena .max</button>
               <button class="btn danger full" onclick="confirmReboot()">⚡ Riavvia PC</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- FASCIA INFERIORE BENTO: BATCH & CAMERE | RENDER SINGOLO & PARAMETRI | LOG EVENTI -->
+      <!-- FASCIA INFERIORE BENTO -->
       <div class="bento-bottom">
         <section class="card" data-msec="cmd">
           <div class="card-title">
@@ -392,7 +401,7 @@
     </section>
   </div>
 
-  <!-- BOTTOM NAVIGATION BAR (visibile SOLO in layout mobile) -->
+  <!-- BOTTOM NAVIGATION BAR -->
   <nav class="mobile-nav" id="mobileNav" style="display:none">
     <button class="m-nav-btn active" id="mnStudio" onclick="openStudioView()">
       <span class="ico">🏢</span><span>Studio</span>
@@ -414,6 +423,22 @@
     <div class="lightbox-bar" onclick="event.stopPropagation()">
       <button class="btn primary" onclick="downloadVfb()">⬇ Scarica JPG</button>
       <button class="btn" onclick="closeLightbox()">✕ Chiudi</button>
+    </div>
+  </div>
+
+  <!-- MAX BROWSER MODAL -->
+  <div class="modal-bg" id="maxBrowserModal" onclick="closeMaxBrowser()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong style="font-size:14px">📂 Browser Scene .max (NAS)</strong>
+        <div style="display:flex;gap:6px">
+          <button class="btn" style="padding:5px 9px;font-size:11px" onclick="sendCmd('max_up')">⬆ Su</button>
+          <button class="btn" style="padding:5px 9px;font-size:11px" onclick="sendCmd('max_root')">⌂ Root</button>
+          <button class="btn" style="padding:5px 9px;font-size:11px" onclick="closeMaxBrowser()">✕</button>
+        </div>
+      </div>
+      <div class="browser-path" id="maxBrowserPath">—</div>
+      <div class="browser-list" id="maxBrowserList"></div>
     </div>
   </div>
 
@@ -540,6 +565,46 @@
       a.download = `VFB_${selectedPc || "PC"}_${selectedPid || "0"}.jpg`;
       a.click();
       addLog(`Download VFB (${selectedPc || "PC"} PID ${selectedPid || "-"})`);
+    }
+
+    function openMaxBrowser() {
+      document.getElementById("maxBrowserModal").classList.add("open");
+      renderMaxBrowser();
+    }
+    function closeMaxBrowser() {
+      document.getElementById("maxBrowserModal").classList.remove("open");
+    }
+    function renderMaxBrowser() {
+      const mb = (lastRootStatus && lastRootStatus.max_browser) || null;
+      const pathEl = document.getElementById("maxBrowserPath");
+      const listEl = document.getElementById("maxBrowserList");
+      if (!mb || !Array.isArray(mb.items)) {
+        pathEl.textContent = "In attesa dell'elenco cartelle dal PC...";
+        listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">Premi "↻ Aggiorna" tra qualche secondo.</div>`;
+        return;
+      }
+      pathEl.textContent = mb.cur_dir || "—";
+      if (!mb.items.length) {
+        listEl.innerHTML = `<div style="font-size:12px;color:var(--muted)">Cartella vuota.</div>`;
+        return;
+      }
+      listEl.innerHTML = mb.items.map(item => {
+        const safePath = String(item.path || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        if (item.kind === "dir") {
+          return `<div class="browser-row" style="cursor:pointer" onclick="sendCmd('max_cd', '${safePath}')">
+            <div style="min-width:0"><div class="browser-name">📁 ${item.name}</div><div class="browser-sub">${item.max_count || 0} file .max</div></div>
+            <span class="cam-badge off">APRI</span>
+          </div>`;
+        }
+        const meta = `${Number(item.size_mb || 0).toFixed(1)} MB ${item.mtime ? "• " + item.mtime : ""}`;
+        return `<div class="browser-row">
+          <div style="min-width:0"><div class="browser-name">📄 ${item.name}</div><div class="browser-sub">${meta}</div></div>
+          <div style="display:flex;gap:5px;flex-shrink:0">
+            ${selectedPid ? `<button class="preset-btn" onclick="sendCmd('load_max','${safePath}');closeMaxBrowser()">Carica</button>` : ""}
+            <button class="btn primary" style="padding:4px 8px;font-size:10.5px" onclick="sendCmd('launch_max','${safePath}');closeMaxBrowser()">Nuovo Max</button>
+          </div>
+        </div>`;
+      }).join("");
     }
 
     function openStudioView() {
@@ -775,6 +840,7 @@
         } else {
           renderStudioView();
         }
+        if (document.getElementById("maxBrowserModal").classList.contains("open")) renderMaxBrowser();
         if (manual) { showToast("Stato aggiornato (live)"); addLog("Refresh manuale completato"); }
       } catch (e) {
         document.getElementById("heartbeatPill").textContent = "Offline";
@@ -790,7 +856,7 @@
       const cam = inst.cams.find(c => String(c.idx) === String(camIdx));
       if (cam) {
         cam.enabled = (cam.enabled === false) ? true : false;
-        renderPcView(); // Aggiornamento visivo ISTANTANEO (0ms)
+        renderPcView();
       }
     }
 
@@ -851,7 +917,7 @@
               headers,
               body: JSON.stringify(putBody),
             });
-            if (pRes.status === 409) continue; // Conflitto sha: riprova subito con sha fresco
+            if (pRes.status === 409) continue;
             if (!pRes.ok) throw new Error("HTTP " + pRes.status);
 
             sent = true;
